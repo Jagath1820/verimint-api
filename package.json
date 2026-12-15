@@ -1,0 +1,37 @@
+{
+  "name": "verimint-api",
+  "version": "1.0.0",
+  "description": "VeriMint — Pure-Numeric App Versioning, Cryptographic Release Passports, Hotfix Carry-Forward Guard & /about Drift Radar API",
+  "main": "lib/index.js",
+  "engines": {
+    "node": ">=24",
+    "npm": ">=12"
+  },
+  "scripts": {
+    "dev": "nodemon",
+    "build": "tsc",
+    "start": "node lib/index.js",
+    "typecheck": "tsc --noEmit",
+    "all": "npm run typecheck && npm run build",
+    "test": "jest",
+    "test:ci": "jest --ci --coverage",
+    "seed": "ts-node src/database/seed/seedData.ts",
+    "register:ecosystem": "node scripts/register-ecosystem.js"
+  },
+  "dependencies": {
+    "@types/cors": "2.8.17",
+    "@types/express": "4.17.21",
+    "@types/jest": "29.5.12",
+    "@types/node": "20.14.10",
+    "cors": "2.8.5",
+    "dotenv": "16.4.5",
+    "express": "4.22.3",
+    "helmet": "7.1.0",
+    "jest": "29.7.0",
+    "mongodb": "6.12.0",
+    "nodemon": "3.1.4",
+    "ts-jest": "29.2.2",
+    "ts-node": "10.9.2",
+    "typescript": "5.5.3"
+  }
+}

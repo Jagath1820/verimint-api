@@ -1,0 +1,8 @@
+node_modules/
+lib/
+coverage/
+.env
+.verimint-data.json
+*.log
+npm-debug.log*
+.DS_Store
