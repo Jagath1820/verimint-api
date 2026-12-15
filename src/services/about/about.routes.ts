@@ -1,32 +1,14 @@
 import { Router } from 'express'
-import { config } from '../../config/config'
 import type { VeriMintService } from '../verimint.service'
+import { AboutService } from './about.class'
+import { AboutController } from './about.controller'
 
-export function createAboutRouter(service: VeriMintService): Router {
+export function createAboutRouter(core: VeriMintService): Router {
   const router = Router()
+  const controller = new AboutController(new AboutService(core))
 
-  router.get('/.well-known/did.json', (_req, res) => {
-    res.json(service.getDidDocument())
-  })
-
-  router.get('/about', (_req, res) => {
-    res.json({
-      service: 'verimint-api',
-      name: 'VeriMint',
-      version: '1.0.0.0',
-      versionCode: 1_000_000_000,
-      stage: config.get('stage') === 'production' ? 'PROD' : 'DEV',
-      issuerDid: service.getPublicKeyInfo().issuerDid,
-      keyId: service.getPublicKeyInfo().keyId,
-    })
-  })
-
-  router.get('/health', (_req, res) => {
-    res.status(200).json({
-      ok: true,
-      service: 'verimint-api',
-    })
-  })
+  router.get('/.well-known/did.json', controller.didDocument)
+  router.get('/about', controller.about)
 
   return router
 }
