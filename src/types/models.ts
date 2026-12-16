@@ -45,12 +45,23 @@ export interface Application {
   kind: 'API' | 'UI' | 'MOBILE' | 'WORKER' | 'LIBRARY'
   description: string
   aboutUrls: Partial<Record<Stage, string>>
+  healthUrl?: string
   minSafeVersionCode: number
   minSafeVersion: string
   requiredApprovals: Record<ReleaseType, number>
   freezeWindows: FreezeWindow[]
   createdAt: string
   updatedAt: string
+}
+
+export interface ServiceHealthResult {
+  slug: string
+  name: string
+  healthStatus: 'UP' | 'DEGRADED' | 'DOWN' | 'UNCONFIGURED'
+  httpStatus: number | null
+  latencyMs: number | null
+  uptime: number | null
+  checkedAt: string
 }
 
 export interface BuildSnapshot {

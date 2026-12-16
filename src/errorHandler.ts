@@ -11,7 +11,7 @@ export const errorHandler = (
 
   if (error instanceof VeriMintError) {
     res.status(error.statusCode).json({
-      error: error.message,
+      message: error.message,
       code: error.code,
       ...(error.details ? { details: error.details } : {}),
     })
@@ -19,5 +19,5 @@ export const errorHandler = (
   }
 
   const message = error instanceof Error ? error.message : 'Unexpected internal error'
-  res.status(400).json({ error: message, code: 'BAD_REQUEST' })
+  res.status(400).json({ message, code: 'BAD_REQUEST' })
 }

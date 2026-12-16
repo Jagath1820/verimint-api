@@ -14,19 +14,14 @@ export function createAppsRouter(core: VeriMintService): Router {
   router.get('/apps/:slug/check-update', controller.checkUpdate)
 
   // Authenticated endpoints
+  router.get('/apps/health', auth, controller.apiHealth)
   router.get('/apps', auth, controller.findAll)
   router.post('/apps', auth, requireRoles(['RELEASE_MANAGER', 'ADMIN'], 'admin:*'), controller.create)
   router.patch(
-    '/apps/:slug/about-urls',
-    auth,
-    requireRoles(['DEVELOPER', 'RELEASE_MANAGER', 'ADMIN'], 'about:audit'),
-    controller.updateAboutUrls,
-  )
-  router.post(
-    '/apps/:slug/freeze-windows',
+    '/apps/:slug/health-url',
     auth,
     requireRoles(['RELEASE_MANAGER', 'ADMIN'], 'admin:*'),
-    controller.addFreezeWindow,
+    controller.updateHealthUrl,
   )
   router.patch(
     '/apps/:slug/freeze-windows/:freezeId',

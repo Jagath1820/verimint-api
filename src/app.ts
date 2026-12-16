@@ -25,6 +25,11 @@ export function createApp(service: VeriMintService): Express {
       'x-actor',
       'x-role',
       'idempotency-key',
+      'X-Session-ID',
+      'X-Correlation-ID',
+      'X-ODE-Timestamp',
+      'X-ODE-Nonce',
+      'X-ODE-Signature',
     ],
   }
   app.use(cors(corsOptions))

@@ -19,6 +19,7 @@ export function serializeApp(app: Application) {
     name: app.name,
     kind: app.kind,
     description: app.description,
+    healthConfigured: Boolean(app.kind === 'API' && app.healthUrl),
     minSafeVersionCode: app.minSafeVersionCode,
     minSafeVersion: app.minSafeVersion,
     requiredApprovals: app.requiredApprovals,

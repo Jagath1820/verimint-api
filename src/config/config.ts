@@ -21,6 +21,8 @@ const parseCorsOrigins = (raw?: string, stage?: string): string[] | true => {
 }
 
 const stage = process.env.STAGE || process.env.NODE_ENV || 'local'
+const odeApiUrl = (process.env.ODE_API_URL || '').trim().replace(/\/+$/, '')
+const jwksUrl = (process.env.JWKS_URL || (odeApiUrl ? `${odeApiUrl}/jwks` : '')).trim()
 
 const values = {
   port: Number(process.env.PORT || 4100),
@@ -32,6 +34,10 @@ const values = {
   allowedCorsOrigins: parseCorsOrigins(process.env.ALLOWED_CORS_ORIGINS, stage),
   jsonLimit: process.env.JSON_LIMIT || '1mb',
   bodyLimit: process.env.BODY_LIMIT || '1mb',
+  odeApiUrl,
+  jwksUrl,
+  jwtIssuer: (process.env.JWT_ISSUER || 'ode').trim(),
+  jwtAudience: (process.env.JWT_AUDIENCE || 'api').trim(),
 } as const
 
 export type ConfigKey = keyof typeof values

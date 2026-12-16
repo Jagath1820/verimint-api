@@ -32,6 +32,7 @@ import type {
   Release,
   ReleasePassport,
   ReleaseType,
+  ServiceHealthResult,
   SigningKeyMaterial,
   Stage,
   UserRole,
@@ -158,12 +159,28 @@ export class VeriMintService {
     return app;
   }
 
+  private normalizeHealthUrl(raw?: string | null): string | undefined {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return undefined;
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      throw new VeriMintError('Health URL must be a valid http:// or https:// URL.', 400, 'INVALID_HEALTH_URL');
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new VeriMintError('Health URL must use http:// or https://.', 400, 'INVALID_HEALTH_URL');
+    }
+    return parsed.toString();
+  }
+
   async createApp(
     input: {
       slug: string;
       name: string;
       kind: Application['kind'];
       description?: string;
+      healthUrl?: string;
       aboutUrls?: Partial<Record<Stage, string>>;
       requiredApprovals?: Partial<Record<ReleaseType, number>>;
     },
@@ -175,6 +192,7 @@ export class VeriMintService {
       throw new VeriMintError(`Application "${slug}" already exists.`, 409, 'APP_EXISTS');
     }
 
+    const healthUrl = input.kind === 'API' ? this.normalizeHealthUrl(input.healthUrl) : undefined;
     const now = new Date().toISOString();
     const app: Application = {
       id: generateOpaqueId('app'),
@@ -183,11 +201,12 @@ export class VeriMintService {
       kind: input.kind,
       description: input.description?.trim() ?? '',
       aboutUrls: input.aboutUrls ?? {},
+      ...(healthUrl ? { healthUrl } : {}),
       minSafeVersionCode: 0,
       minSafeVersion: '0.0.0.0',
       requiredApprovals: {
-        GENERAL: input.requiredApprovals?.GENERAL ?? 2,
-        FIXPACK: input.requiredApprovals?.FIXPACK ?? 2,
+        GENERAL: input.requiredApprovals?.GENERAL ?? 1,
+        FIXPACK: input.requiredApprovals?.FIXPACK ?? 1,
         PATCH: input.requiredApprovals?.PATCH ?? 1,
         HOTFIX: input.requiredApprovals?.HOTFIX ?? 1,
       },
@@ -199,6 +218,102 @@ export class VeriMintService {
     await this.repo.saveApp(app);
     await this.appendAudit(ctx, 'APP_CREATED', { slug: app.slug, kind: app.kind }, { appId: app.id });
     return app;
+  }
+
+  async updateAppHealthUrl(
+    slug: string,
+    healthUrl: string | null,
+    ctx: ActorContext,
+  ): Promise<Application> {
+    const app = await this.getAppBySlugOrThrow(slug);
+    if (app.kind !== 'API') {
+      throw new VeriMintError(
+        `Health endpoint monitoring is only supported for API services (not ${app.kind}).`,
+        400,
+        'HEALTH_NOT_SUPPORTED',
+      );
+    }
+    const normalized = this.normalizeHealthUrl(healthUrl);
+    if (normalized) {
+      app.healthUrl = normalized;
+    } else {
+      delete app.healthUrl;
+    }
+    app.updatedAt = new Date().toISOString();
+    await this.repo.saveApp(app);
+    await this.appendAudit(
+      ctx,
+      'APP_HEALTH_URL_UPDATED',
+      { slug: app.slug, configured: Boolean(normalized) },
+      { appId: app.id },
+    );
+    return app;
+  }
+
+  async checkApiServicesHealth(): Promise<ServiceHealthResult[]> {
+    const apps = (await this.repo.listApps()).filter((a) => a.kind === 'API');
+    return Promise.all(
+      apps.map(async (app): Promise<ServiceHealthResult> => {
+        const checkedAt = new Date().toISOString();
+        if (!app.healthUrl) {
+          return {
+            slug: app.slug,
+            name: app.name,
+            healthStatus: 'UNCONFIGURED',
+            httpStatus: null,
+            latencyMs: null,
+            uptime: null,
+            checkedAt,
+          };
+        }
+
+        const started = Date.now();
+        try {
+          const res = await fetch(app.healthUrl, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(2500),
+          });
+          const latencyMs = Date.now() - started;
+          let body: { status?: string; uptime?: number } | null = null;
+          try {
+            body = (await res.json()) as { status?: string; uptime?: number };
+          } catch {
+            body = null;
+          }
+
+          const rawStatus = String(body?.status || '').toLowerCase();
+          const healthStatus: ServiceHealthResult['healthStatus'] =
+            rawStatus === 'degraded'
+              ? 'DEGRADED'
+              : res.ok
+                ? 'UP'
+                : res.status === 503
+                  ? 'DEGRADED'
+                  : 'DOWN';
+
+          return {
+            slug: app.slug,
+            name: app.name,
+            healthStatus,
+            httpStatus: res.status,
+            latencyMs,
+            uptime: typeof body?.uptime === 'number' ? body.uptime : null,
+            checkedAt,
+          };
+        } catch {
+          return {
+            slug: app.slug,
+            name: app.name,
+            healthStatus: 'DOWN',
+            httpStatus: null,
+            latencyMs: Date.now() - started,
+            uptime: null,
+            checkedAt,
+          };
+        }
+      }),
+    );
   }
 
   async updateAppAboutUrls(
@@ -299,6 +414,29 @@ export class VeriMintService {
       throw new VeriMintError(`Release "${releaseId}" not found.`, 404, 'RELEASE_NOT_FOUND');
     }
     return rel;
+  }
+
+  /**
+   * Prevents older unreleased versions from advancing once a newer version exists for the app.
+   * Emergency HOTFIX branches remain allowed for live PROD patching unless superseded by a newer hotfix.
+   */
+  private async assertNotSuperseded(release: Release): Promise<void> {
+    const allReleases = await this.repo.listReleases(release.appId);
+    const newer = allReleases.find((r) => {
+      if (r.id === release.id || r.status === 'YANKED') return false;
+      if (release.releaseType === 'HOTFIX') {
+        return r.releaseType === 'HOTFIX' && r.versionCode > release.versionCode;
+      }
+      return r.versionCode > release.versionCode;
+    });
+    if (newer) {
+      throw new VeriMintError(
+        `Version ${release.version} is superseded by newer version ${newer.version}. Older versions cannot proceed once a newer version is generated.`,
+        409,
+        'VERSION_SUPERSEDED',
+        { supersededBy: newer.version },
+      );
+    }
   }
 
   async mintRelease(
@@ -420,6 +558,30 @@ export class VeriMintService {
     };
 
     await this.repo.saveRelease(release);
+
+    // Supersede active builds on older unreleased versions so back-version builds cannot proceed
+    if (input.releaseType !== 'HOTFIX') {
+      for (const older of existingReleases) {
+        if (
+          older.versionCode < release.versionCode &&
+          older.status !== 'PUBLISHED' &&
+          older.status !== 'YANKED'
+        ) {
+          let changed = false;
+          for (const b of older.builds) {
+            if (b.status === 'ACTIVE') {
+              b.status = 'SUPERSEDED';
+              changed = true;
+            }
+          }
+          if (changed) {
+            older.updatedAt = now;
+            await this.repo.saveRelease(older);
+          }
+        }
+      }
+    }
+
     await this.appendAudit(
       ctx,
       'RELEASE_MINTED',
@@ -456,6 +618,7 @@ export class VeriMintService {
         'RELEASE_IMMUTABLE',
       );
     }
+    await this.assertNotSuperseded(release);
 
     const nextBuildNumber =
       release.builds.length > 0
@@ -511,6 +674,7 @@ export class VeriMintService {
         'RELEASE_IMMUTABLE',
       );
     }
+    await this.assertNotSuperseded(release);
 
     const app = await this.getAppBySlugOrThrow(release.appSlug);
     const alreadyApproved = release.approvals.some((a) => a.actor === ctx.actor);
@@ -600,6 +764,7 @@ export class VeriMintService {
         'RELEASE_IMMUTABLE',
       );
     }
+    await this.assertNotSuperseded(release);
 
     const build = release.builds.find((b) => b.buildNumber === input.buildNumber);
     if (!build) {
@@ -664,8 +829,9 @@ export class VeriMintService {
         );
       }
 
-      // 3. Required Approvals Guard
-      const requiredApprovals = app.requiredApprovals[release.releaseType] ?? 1;
+      // 3. Required Approvals Guard (1 approval is sufficient for ADMIN; default policy is 1)
+      const configuredRequired = app.requiredApprovals[release.releaseType] ?? 1;
+      const requiredApprovals = ctx.role === 'ADMIN' ? Math.min(configuredRequired, 1) : configuredRequired;
       if (release.approvals.length < requiredApprovals) {
         throw new VeriMintError(
           `Release ${release.version} (${release.releaseType}) requires ${requiredApprovals} approval(s), but only has ${release.approvals.length}.`,

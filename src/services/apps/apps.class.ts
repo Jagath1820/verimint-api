@@ -5,6 +5,7 @@ import type {
   ICreateAppInput,
   ICreateFreezeWindowInput,
   IUpdateAboutUrlsInput,
+  IUpdateHealthUrlInput,
 } from './apps.schema'
 
 export class AppsService {
@@ -41,5 +42,14 @@ export class AppsService {
   async toggleFreezeWindow(slug: string, freezeId: string, enabled: boolean, ctx: ActorContext) {
     const app = await this.core.toggleFreezeWindow(slug, freezeId, enabled, ctx)
     return serializeApp(app)
+  }
+
+  async updateHealthUrl(slug: string, input: IUpdateHealthUrlInput, ctx: ActorContext) {
+    const app = await this.core.updateAppHealthUrl(slug, input.healthUrl ?? null, ctx)
+    return serializeApp(app)
+  }
+
+  async checkApiServicesHealth() {
+    return this.core.checkApiServicesHealth()
   }
 }

@@ -9,9 +9,6 @@ export function createReleasesRouter(core: VeriMintService): Router {
   const auth = createAuthMiddleware(core)
   const controller = new ReleasesController(new ReleasesService(core))
 
-  // Public passport verifier
-  router.post('/passports/verify', controller.verifyPassport)
-
   // Authenticated release lifecycle endpoints
   router.get('/releases', auth, controller.findAll)
   router.post(

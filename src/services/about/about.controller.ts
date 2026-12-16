@@ -7,8 +7,4 @@ export class AboutController {
   about = (_req: Request, res: Response): void => {
     res.status(200).json(this.service.getAbout())
   }
-
-  didDocument = (_req: Request, res: Response): void => {
-    res.status(200).json(this.service.getDidDocument())
-  }
 }

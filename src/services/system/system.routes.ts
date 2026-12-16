@@ -10,9 +10,7 @@ export function createSystemRouter(core: VeriMintService): Router {
   const controller = new SystemController(new SystemService(core))
 
   router.use(auth)
-  router.get('/auth/me', controller.me)
   router.get('/metadata', controller.metadata)
-  router.get('/roles', controller.roles)
   router.get('/system/summary', controller.summary)
 
   return router

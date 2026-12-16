@@ -21,10 +21,8 @@ export function createCompatibilityRouter(core: VeriMintService): Router {
     requireRoles(['RELEASE_MANAGER', 'ADMIN'], 'release:validate'),
     controller.remove,
   )
-  router.post('/compatibility/validate', controller.validate)
   router.post('/compatibility/simulate', controller.simulate)
   router.post('/about/audit', controller.auditAbout)
-  router.post('/about/scan', controller.scanAbout)
 
   return router
 }

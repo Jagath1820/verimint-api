@@ -48,24 +48,6 @@ export class AppsController {
     }
   }
 
-  updateAboutUrls = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const app = await this.service.updateAboutUrls(param(req.params.slug), req.body, req.actorContext!)
-      res.status(200).json(app)
-    } catch (err) {
-      next(err)
-    }
-  }
-
-  addFreezeWindow = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const app = await this.service.addFreezeWindow(param(req.params.slug), req.body, req.actorContext!)
-      res.status(201).json(app)
-    } catch (err) {
-      next(err)
-    }
-  }
-
   toggleFreezeWindow = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const app = await this.service.toggleFreezeWindow(
@@ -75,6 +57,23 @@ export class AppsController {
         req.actorContext!,
       )
       res.status(200).json(app)
+    } catch (err) {
+      next(err)
+    }
+  }
+
+  updateHealthUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const app = await this.service.updateHealthUrl(param(req.params.slug), req.body, req.actorContext!)
+      res.status(200).json(app)
+    } catch (err) {
+      next(err)
+    }
+  }
+
+  apiHealth = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      res.status(200).json(await this.service.checkApiServicesHealth())
     } catch (err) {
       next(err)
     }

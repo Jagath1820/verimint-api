@@ -7,7 +7,6 @@ export function createAboutRouter(core: VeriMintService): Router {
   const router = Router()
   const controller = new AboutController(new AboutService(core))
 
-  router.get('/.well-known/did.json', controller.didDocument)
   router.get('/about', controller.about)
 
   return router

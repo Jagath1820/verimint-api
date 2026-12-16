@@ -5,8 +5,13 @@ export interface ICreateAppInput {
   name: string
   kind: Application['kind']
   description?: string
+  healthUrl?: string
   aboutUrls?: Partial<Record<Stage, string>>
   requiredApprovals?: Partial<Record<ReleaseType, number>>
+}
+
+export interface IUpdateHealthUrlInput {
+  healthUrl?: string | null
 }
 
 export type IUpdateAboutUrlsInput = Partial<Record<Stage, string>>

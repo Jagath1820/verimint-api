@@ -1,5 +1,4 @@
 import type { NextFunction, Request, Response } from 'express'
-import type { Stage } from '../../types/models'
 import { CompatibilityService } from './compatibility.class'
 
 function param(value: string | string[] | undefined): string {
@@ -34,14 +33,6 @@ export class CompatibilityController {
     }
   }
 
-  validate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      res.status(200).json(await this.service.validatePair(req.body))
-    } catch (err) {
-      next(err)
-    }
-  }
-
   simulate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       res.status(200).json(await this.service.simulate(req.body))
@@ -53,15 +44,6 @@ export class CompatibilityController {
   auditAbout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       res.status(200).json(await this.service.auditAbout(req.body))
-    } catch (err) {
-      next(err)
-    }
-  }
-
-  scanAbout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const stage = (req.body?.stage as Stage) || 'PROD'
-      res.status(200).json(await this.service.scanAbout(stage))
     } catch (err) {
       next(err)
     }
