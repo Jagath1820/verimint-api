@@ -58,7 +58,7 @@ export class VeriMintService {
 
   constructor(
     private readonly repo: VeriMintRepository,
-    domain = process.env.VERIMINT_DOMAIN || 'localhost:4100',
+    domain = 'verimint.local',
   ) {
     this.domain = domain;
   }

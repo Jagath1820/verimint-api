@@ -2,7 +2,6 @@ import { createServer } from 'node:http'
 import { createApp } from './app'
 import { config } from './config/config'
 import { connectDB } from './database/db'
-import { seedDemoIfEmpty } from './database/seed/seedData'
 import { VeriMintService } from './services/verimint.service'
 
 const PORT = config.get('port')
@@ -11,19 +10,14 @@ const HOST = process.env.HOST || (isLocal ? '127.0.0.1' : '0.0.0.0')
 
 const start = async (): Promise<void> => {
   const repo = await connectDB()
-  const service = new VeriMintService(repo, config.get('domain'))
+  const service = new VeriMintService(repo)
   await service.init()
-
-  if (config.get('seedDemo')) {
-    await seedDemoIfEmpty(service)
-  }
 
   const app = createApp(service)
   const server = createServer(app)
 
   server.listen(PORT, HOST, () => {
     console.log(`[VeriMint] API listening on http://${HOST}:${PORT} [Stage: ${config.get('stage')}]`)
-    console.log(`[VeriMint] DID Document: http://${HOST}:${PORT}/.well-known/did.json`)
     console.log(`[VeriMint] Self /about:  http://${HOST}:${PORT}/about`)
   })
 

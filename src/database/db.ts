@@ -6,12 +6,11 @@ import type { VeriMintRepository } from './repository'
 
 export async function connectDB(): Promise<VeriMintRepository> {
   const uri = config.get('mongoUri')
-  const dbName = config.get('mongoDb')
 
   if (uri) {
     try {
-      const mongoRepo = await MongoRepository.connect(uri, dbName)
-      console.log(`[VeriMint] Connected to MongoDB (${dbName})`)
+      const mongoRepo = await MongoRepository.connect(uri)
+      console.log('[VeriMint] Connected to MongoDB')
       return mongoRepo
     } catch (err) {
       console.warn(

@@ -16,14 +16,22 @@ export class MongoRepository implements VeriMintRepository {
 
   private constructor(
     private readonly client: MongoClient,
-    dbName: string,
+    dbName?: string,
   ) {
-    this.db = client.db(dbName)
+    this.db = dbName ? client.db(dbName) : client.db()
   }
 
-  static async connect(uri: string, dbName: string): Promise<MongoRepository> {
+  static async connect(uri: string): Promise<MongoRepository> {
     const client = new MongoClient(uri, { serverSelectionTimeoutMS: 2500 })
     await client.connect()
+    const parsedPath = (() => {
+      try {
+        return new URL(uri).pathname.replace(/^\/+/, '').trim()
+      } catch {
+        return ''
+      }
+    })()
+    const dbName = parsedPath || 'verimint'
     await client.db(dbName).command({ ping: 1 })
     const repo = new MongoRepository(client, dbName)
     await repo.ensureIndexes()
