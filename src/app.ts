@@ -22,6 +22,8 @@ export function createApp(service: VeriMintService): Express {
       'Authorization',
       'Accept',
       'x-api-key',
+      'x-client-id',
+      'x-client-secret',
       'x-actor',
       'x-role',
       'idempotency-key',

@@ -1,6 +1,11 @@
 import type { NextFunction, Request, Response } from 'express'
 import { hashApiKey } from '../utilities/security'
-import { extractAuthToken, OdeAuthError, verifyOdeRequestToken } from '../utilities/odeAuth'
+import {
+  extractAuthToken,
+  matchesConfiguredClientCredentials,
+  OdeAuthError,
+  verifyOdeRequestToken,
+} from '../utilities/odeAuth'
 import type { VeriMintService } from '../services/verimint.service'
 import type { ApiKeyScope, UserRole } from '../types/models'
 
@@ -28,7 +33,26 @@ export function createAuthMiddleware(service: VeriMintService) {
       return
     }
 
-    // 2. ODE Access Token (+ PoP) authentication (matches dwellentix-api)
+    // 2. Service-to-service ODE Client Credentials authentication (x-client-id + x-client-secret)
+    const clientIdHeader = req.header('x-client-id')
+    const clientSecretHeader = req.header('x-client-secret')
+    if (clientIdHeader || clientSecretHeader) {
+      if (!matchesConfiguredClientCredentials(clientIdHeader, clientSecretHeader)) {
+        res.status(401).json({
+          message: 'Invalid client credentials',
+          code: 'UNAUTHORIZED',
+        })
+        return
+      }
+      req.actorContext = {
+        actor: `client:${clientIdHeader?.trim()}`,
+        role: 'ADMIN',
+      }
+      next()
+      return
+    }
+
+    // 3. ODE Access Token (+ PoP) authentication (matches dwellentix-api)
     const token = extractAuthToken(req)
     if (!token) {
       res.status(401).json({

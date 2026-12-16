@@ -3,6 +3,7 @@ import { createApp } from './app'
 import { config } from './config/config'
 import { connectDB } from './database/db'
 import { VeriMintService } from './services/verimint.service'
+import { verifyOdeClientCredentials } from './utilities/odeAuth'
 
 const PORT = config.get('port')
 const isLocal = config.get('stage') === 'local'
@@ -12,6 +13,7 @@ const start = async (): Promise<void> => {
   const repo = await connectDB()
   const service = new VeriMintService(repo)
   await service.init()
+  await verifyOdeClientCredentials()
 
   const app = createApp(service)
   const server = createServer(app)

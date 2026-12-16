@@ -992,7 +992,17 @@ export class VeriMintService {
   // ---------------------------------------------------------------------------
 
   async getLatestByStage(appSlug: string) {
-    const app = await this.getAppBySlugOrThrow(appSlug);
+    const cleanSlug = sanitizeSlug(appSlug);
+    const app = await this.repo.getAppBySlug(cleanSlug);
+    if (!app) {
+      return {
+        registered: false,
+        appSlug: cleanSlug,
+        minSafeVersion: '0.0.0.0',
+        minSafeVersionCode: 0,
+        stages: { DEV: null, TEST: null, STAGING: null, PROD: null },
+      };
+    }
     const stages: Stage[] = ['DEV', 'TEST', 'STAGING', 'PROD'];
     const entries = await Promise.all(
       stages.map(async (stage) => {
@@ -1015,6 +1025,7 @@ export class VeriMintService {
       }),
     );
     return {
+      registered: true,
       appId: app.id,
       appSlug: app.slug,
       name: app.name,

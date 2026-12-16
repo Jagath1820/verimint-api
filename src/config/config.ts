@@ -23,6 +23,8 @@ const parseCorsOrigins = (raw?: string, stage?: string): string[] | true => {
 const stage = process.env.STAGE || process.env.NODE_ENV || 'local'
 const odeApiUrl = (process.env.ODE_API_URL || '').trim().replace(/\/+$/, '')
 const jwksUrl = (process.env.JWKS_URL || (odeApiUrl ? `${odeApiUrl}/jwks` : '')).trim()
+const odeTokenUrl = (process.env.TOKEN_URL || (odeApiUrl ? `${odeApiUrl}/token` : '')).trim()
+const odeVerifyUrl = (odeApiUrl ? `${odeApiUrl}/ode/verify` : '').trim()
 
 const values = {
   port: Number(process.env.PORT || 4100),
@@ -32,7 +34,11 @@ const values = {
   jsonLimit: process.env.JSON_LIMIT || '1mb',
   bodyLimit: process.env.BODY_LIMIT || '1mb',
   odeApiUrl,
+  odeTokenUrl,
+  odeVerifyUrl,
   jwksUrl,
+  odeClientId: (process.env.CLIENT_ID || '').trim(),
+  odeClientSecret: (process.env.CLIENT_SECRET || '').trim(),
   jwtIssuer: (process.env.JWT_ISSUER || 'ode').trim(),
   jwtAudience: (process.env.JWT_AUDIENCE || 'api').trim(),
 } as const
