@@ -13,6 +13,11 @@ const VALID_ROLES: UserRole[] = ['VIEWER', 'DEVELOPER', 'QA', 'RELEASE_MANAGER',
 
 export function createAuthMiddleware(service: VeriMintService) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    if (req.actorContext) {
+      next()
+      return
+    }
+
     // 1. Scoped CI/CD API Key authentication
     const apiKeyHeader = req.header('x-api-key')
     if (apiKeyHeader) {
