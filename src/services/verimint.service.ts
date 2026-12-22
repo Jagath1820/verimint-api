@@ -775,7 +775,7 @@ export class VeriMintService {
       );
     }
 
-    const nextStage = input.targetStage ?? NEXT_STAGE[build.stage];
+    const nextStage = input.targetStage ?? 'PROD';
     if (!nextStage) {
       throw new VeriMintError('Build is already in PROD.', 400, 'ALREADY_PROD');
     }
@@ -993,45 +993,59 @@ export class VeriMintService {
 
   async getLatestByStage(appSlug: string) {
     const cleanSlug = sanitizeSlug(appSlug);
+    const environment = (process.env.STAGE || process.env.NODE_ENV || 'local').trim().toLowerCase();
     const app = await this.repo.getAppBySlug(cleanSlug);
     if (!app) {
       return {
         registered: false,
+        environment,
         appSlug: cleanSlug,
         minSafeVersion: '0.0.0.0',
         minSafeVersionCode: 0,
+        draft: null,
+        published: null,
         stages: { DEV: null, TEST: null, STAGING: null, PROD: null },
       };
     }
+
+    const toSummary = (rel: Release | null) =>
+      rel
+        ? {
+            releaseId: rel.id,
+            version: rel.version,
+            versionCode: rel.versionCode,
+            releaseType: rel.releaseType,
+            status: rel.status,
+            promotedBuildNumber: rel.promotedBuildNumber,
+            publishedAt: rel.publishedAt ?? null,
+            passport: rel.passport,
+          }
+        : null;
+
+    const releases = await this.repo.listReleases(app.id);
+    const latestPublished = releases.find((r) => r.status === 'PUBLISHED') ?? null;
+    const latestDraft =
+      releases.find((r) => r.status !== 'PUBLISHED' && r.status !== 'YANKED') ?? null;
+
     const stages: Stage[] = ['DEV', 'TEST', 'STAGING', 'PROD'];
     const entries = await Promise.all(
       stages.map(async (stage) => {
         const rel = await this.getActiveVersionForStage(app.id, stage);
-        return [
-          stage,
-          rel
-            ? {
-                releaseId: rel.id,
-                version: rel.version,
-                versionCode: rel.versionCode,
-                releaseType: rel.releaseType,
-                status: rel.status,
-                promotedBuildNumber: rel.promotedBuildNumber,
-                publishedAt: rel.publishedAt ?? null,
-                passport: rel.passport,
-              }
-            : null,
-        ] as const;
+        return [stage, toSummary(rel)] as const;
       }),
     );
+
     return {
       registered: true,
+      environment,
       appId: app.id,
       appSlug: app.slug,
       name: app.name,
       kind: app.kind,
       minSafeVersion: app.minSafeVersion,
       minSafeVersionCode: app.minSafeVersionCode,
+      draft: toSummary(latestDraft),
+      published: toSummary(latestPublished),
       stages: Object.fromEntries(entries),
     };
   }
