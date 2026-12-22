@@ -3,6 +3,7 @@ import cors from 'cors'
 import helmet from 'helmet'
 import { config } from './config/config'
 import { securityMiddleware } from './middleware/security.middleware'
+import { responseHandlerMiddleware } from './middleware/responseHandler.middleware'
 import { registerServices } from './hooks/registerServices'
 import { notFound } from './notFound'
 import { errorHandler } from './errorHandler'
@@ -33,6 +34,13 @@ export function createApp(service: VeriMintService): Express {
       'X-ODE-Nonce',
       'X-ODE-Signature',
     ],
+    exposedHeaders: [
+      'Content-Type',
+      'X-Correlation-ID',
+      'X-Response-Status',
+      'X-Response-Code',
+      'X-Response-Message',
+    ],
   }
   app.use(cors(corsOptions))
   app.options('*', cors(corsOptions))
@@ -40,6 +48,7 @@ export function createApp(service: VeriMintService): Express {
   app.use(express.json({ limit: config.get('jsonLimit') }))
   app.use(express.urlencoded({ extended: true, limit: config.get('bodyLimit') }))
   app.use(securityMiddleware)
+  app.use(responseHandlerMiddleware)
 
   // Root endpoint for container health probes and readiness checks
   app.get('/', (_req, res) => {
