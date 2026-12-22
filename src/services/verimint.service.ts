@@ -513,22 +513,20 @@ export class VeriMintService {
     const now = new Date().toISOString();
     const builds: BuildSnapshot[] = [];
 
-    if (input.initialBuild) {
-      builds.push({
-        id: generateOpaqueId('bld'),
-        buildNumber: 1,
-        stage: 'DEV',
-        artifactSha256:
-          input.initialBuild.artifactSha256?.trim() ||
-          sha256Hex(`${app.slug}:${minted.version}:1:${now}`),
-        gitCommit: input.initialBuild.gitCommit?.trim(),
-        notes: input.initialBuild.notes?.trim() || 'Initial DEV snapshot',
-        createdBy: ctx.actor,
-        createdAt: now,
-        promotedHistory: [],
-        status: 'ACTIVE',
-      });
-    }
+    builds.push({
+      id: generateOpaqueId('bld'),
+      buildNumber: 1,
+      stage: 'DEV',
+      artifactSha256:
+        input.initialBuild?.artifactSha256?.trim() ||
+        sha256Hex(`${app.slug}:${minted.version}:1:${now}`),
+      gitCommit: input.initialBuild?.gitCommit?.trim(),
+      notes: input.initialBuild?.notes?.trim() || 'Initial build snapshot',
+      createdBy: ctx.actor,
+      createdAt: now,
+      promotedHistory: [],
+      status: 'ACTIVE',
+    });
 
     const release: Release = {
       id: generateOpaqueId('rel'),
