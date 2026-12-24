@@ -45,9 +45,18 @@ export class MongoRepository implements VeriMintRepository {
     await this.db
       .collection('releases')
       .createIndex({ appId: 1, versionCode: 1 }, { unique: true })
-    await this.db
-      .collection('releases')
-      .createIndex({ appId: 1, idempotencyKey: 1 }, { unique: true, sparse: true })
+    const releasesCol = this.db.collection('releases')
+    const existingIndexes = await releasesCol.indexes().catch(() => [])
+    const legacyIdemIdx = existingIndexes.find(
+      (idx) => idx.name === 'appId_1_idempotencyKey_1' && !idx.partialFilterExpression,
+    )
+    if (legacyIdemIdx) {
+      await releasesCol.dropIndex('appId_1_idempotencyKey_1').catch(() => {})
+    }
+    await releasesCol.createIndex(
+      { appId: 1, idempotencyKey: 1 },
+      { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } },
+    )
     await this.db.collection('compatibility_rules').createIndex({ id: 1 }, { unique: true })
     await this.db.collection('audit_logs').createIndex({ sequence: 1 }, { unique: true })
     await this.db.collection('api_keys').createIndex({ keyHash: 1 }, { unique: true })
