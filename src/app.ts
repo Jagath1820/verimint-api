@@ -12,7 +12,19 @@ import type { VeriMintService } from './services/verimint.service'
 export function createApp(service: VeriMintService): Express {
   const app = express()
 
-  app.use(helmet())
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          formAction: ["'none'"],
+          baseUri: ["'none'"],
+        },
+      },
+    })
+  )
 
   const corsOptions: cors.CorsOptions = {
     origin: config.get('allowedCorsOrigins'),

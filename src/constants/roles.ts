@@ -199,10 +199,9 @@ export const INITIAL_SYSTEM_METADATA: SystemMetadata = {
   scopes: ALL_API_KEY_SCOPES,
   stages: ['DEV', 'TEST', 'STAGING', 'PROD'],
   releaseTypes: [
-    { id: 'GENERAL', label: 'GENERAL (X.0.0.0)' },
-    { id: 'FIXPACK', label: 'FIXPACK (x.X.0.0)' },
-    { id: 'PATCH', label: 'PATCH (x.x.X.0)' },
-    { id: 'HOTFIX', label: 'HOTFIX (x.x.x.X)' },
+    { id: 'GENERAL', label: 'GENERAL (X.0.0)' },
+    { id: 'HOTFIX', label: 'HOTFIX / FIXPACK (x.X.0)' },
+    { id: 'SECURITY', label: 'SECURITY (x.x.X)' },
   ],
   appKinds: ['API', 'UI', 'MOBILE', 'WORKER', 'LIBRARY'],
   releaseStatuses: ['DRAFT', 'IN_REVIEW', 'APPROVED', 'PUBLISHED', 'YANKED'],
@@ -239,7 +238,7 @@ export const INITIAL_SYSTEM_METADATA: SystemMetadata = {
       title: '1. Mint Next Pure-Numeric Version (Idempotent CI Step)',
       scope: 'Scope: release:mint · Role: DEVELOPER+',
       template:
-        'curl -sS -X POST "{{BASE}}/api/v1/apps/{{APP}}/releases/mint" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: $VERIMINT_API_KEY" \\\n  -H "Idempotency-Key: ci-run-$GITHUB_RUN_ID" \\\n  -d \'{"releaseType":"PATCH","changelog":"Automated CI release","initialBuild":{"gitCommit":"$GITHUB_SHA"}}\'',
+        'curl -sS -X POST "{{BASE}}/api/v1/apps/{{APP}}/releases/mint" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: $VERIMINT_API_KEY" \\\n  -H "Idempotency-Key: ci-run-$GITHUB_RUN_ID" \\\n  -d \'{"releaseType":"HOTFIX","changelog":"Automated CI release","initialBuild":{"gitCommit":"$GITHUB_SHA"}}\'',
     },
     {
       id: 'promote-curl',
@@ -271,7 +270,7 @@ export const INITIAL_SYSTEM_METADATA: SystemMetadata = {
       title: '1. Mint Next Pure-Numeric Version (PowerShell)',
       scope: 'Scope: release:mint · Role: DEVELOPER+',
       template:
-        '$headers = @{ "x-api-key" = $env:VERIMINT_API_KEY; "Idempotency-Key" = "ci-$((Get-Date).Ticks)" }\n$body = @{ releaseType = "PATCH"; changelog = "CI build"; initialBuild = @{ gitCommit = $env:GITHUB_SHA } } | ConvertTo-Json -Depth 4\nInvoke-RestMethod -Method Post -Uri "{{BASE}}/api/v1/apps/{{APP}}/releases/mint" -Headers $headers -ContentType "application/json" -Body $body',
+        '$headers = @{ "x-api-key" = $env:VERIMINT_API_KEY; "Idempotency-Key" = "ci-$((Get-Date).Ticks)" }\n$body = @{ releaseType = "HOTFIX"; changelog = "CI build"; initialBuild = @{ gitCommit = $env:GITHUB_SHA } } | ConvertTo-Json -Depth 4\nInvoke-RestMethod -Method Post -Uri "{{BASE}}/api/v1/apps/{{APP}}/releases/mint" -Headers $headers -ContentType "application/json" -Body $body',
     },
     {
       id: 'latest-ps',
@@ -287,7 +286,7 @@ export const INITIAL_SYSTEM_METADATA: SystemMetadata = {
       title: 'GitHub Actions — Zero-UI Automated Pure-Numeric Versioning',
       scope: 'Requires VERIMINT_URL & VERIMINT_API_KEY secrets',
       template:
-        'name: VeriMint Release Pipeline\non:\n  push:\n    branches: [main]\n\njobs:\n  mint-and-verify:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Mint Pure-Numeric Version\n        id: mint\n        run: |\n          RES=$(curl -sSf -X POST "${{ secrets.VERIMINT_URL }}/api/v1/apps/{{APP}}/releases/mint" \\\n            -H "Content-Type: application/json" \\\n            -H "x-api-key: ${{ secrets.VERIMINT_API_KEY }}" \\\n            -H "Idempotency-Key: gha-${{ github.run_id }}" \\\n            -d \'{"releaseType":"PATCH","initialBuild":{"gitCommit":"\'${{ github.sha }}\'"}}\')\n          echo "version=$(echo $RES | jq -r .version)" >> $GITHUB_OUTPUT\n      - name: Blast-Radius Dry-Run Gate\n        run: |\n          curl -sSf -X POST "${{ secrets.VERIMINT_URL }}/api/v1/compatibility/simulate" \\\n            -H "Content-Type: application/json" \\\n            -H "x-api-key: ${{ secrets.VERIMINT_API_KEY }}" \\\n            -d \'{"appSlug":"{{APP}}","candidateVersion":"\'${{ steps.mint.outputs.version }}\'","stage":"{{STAGE}}"}\' | jq -e \'.safeToDeploy == true\'',
+        'name: VeriMint Release Pipeline\non:\n  push:\n    branches: [main]\n\njobs:\n  mint-and-verify:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Mint Pure-Numeric Version\n        id: mint\n        run: |\n          RES=$(curl -sSf -X POST "${{ secrets.VERIMINT_URL }}/api/v1/apps/{{APP}}/releases/mint" \\\n            -H "Content-Type: application/json" \\\n            -H "x-api-key: ${{ secrets.VERIMINT_API_KEY }}" \\\n            -H "Idempotency-Key: gha-${{ github.run_id }}" \\\n            -d \'{"releaseType":"HOTFIX","initialBuild":{"gitCommit":"\'${{ github.sha }}\'"}}\')\n          echo "version=$(echo $RES | jq -r .version)" >> $GITHUB_OUTPUT\n      - name: Blast-Radius Dry-Run Gate\n        run: |\n          curl -sSf -X POST "${{ secrets.VERIMINT_URL }}/api/v1/compatibility/simulate" \\\n            -H "Content-Type: application/json" \\\n            -H "x-api-key: ${{ secrets.VERIMINT_API_KEY }}" \\\n            -d \'{"appSlug":"{{APP}}","candidateVersion":"\'${{ steps.mint.outputs.version }}\'","stage":"{{STAGE}}"}\' | jq -e \'.safeToDeploy == true\'',
     },
   ],
 }

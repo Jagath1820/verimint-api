@@ -3,23 +3,25 @@ import type { ReleaseType, Stage } from '../types/models'
 /**
  * VeriMint Zero-Dependency Pure-Numeric Versioning Engine
  *
- * Format: RELEASE.FIXPACK.PATCH.HOTFIX  (100% numeric, zero text/words)
+ * Format: GENERAL.HOTFIX.SECURITY  (100% numeric, zero text/words)
+ *   - GENERAL  (X.0.0): Major / general release
+ *   - HOTFIX   (X.Y.0): Hotfix / fixpack release
+ *   - SECURITY (X.Y.Z): Emergency security patch
+ *
  * Bounds:
- *   - RELEASE: 0..9999
- *   - FIXPACK: 0..999
- *   - PATCH:   0..999
- *   - HOTFIX:  0..999
+ *   - GENERAL:  0..9999
+ *   - HOTFIX:   0..999
+ *   - SECURITY: 0..999
  *
  * Packed Integer (fits safely inside IEEE-754 MAX_SAFE_INTEGER = 9,007,199,254,740,991):
- *   versionCode = RELEASE * 1_000_000_000
- *               + FIXPACK * 1_000_000
- *               + PATCH   * 1_000
- *               + HOTFIX
+ *   versionCode = GENERAL  * 1_000_000
+ *               + HOTFIX   * 1_000
+ *               + SECURITY
  *
- * Example: 2.1.12.1 => 2_001_012_001
+ * Example: 2.1.12 => 2_001_012
  */
 
-export type VersionTuple = [number, number, number, number]
+export type VersionTuple = [number, number, number]
 
 export interface ParsedVersion {
   version: string
@@ -28,7 +30,7 @@ export interface ParsedVersion {
   inferredType: ReleaseType
 }
 
-const STRICT_NUMERIC_REGEX = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/
+const STRICT_NUMERIC_REGEX = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/
 
 const MAX_RELEASE = 9999
 const MAX_SUB = 999
@@ -48,57 +50,52 @@ export const NEXT_STAGE: Record<Stage, Stage | null> = {
 }
 
 export function packVersionCode(segments: VersionTuple): number {
-  const [rel, fixpack, patch, hotfix] = segments
+  const [general, hotfix, security] = segments
   if (
-    !Number.isInteger(rel) ||
-    !Number.isInteger(fixpack) ||
-    !Number.isInteger(patch) ||
+    !Number.isInteger(general) ||
     !Number.isInteger(hotfix) ||
-    rel < 0 ||
-    rel > MAX_RELEASE ||
-    fixpack < 0 ||
-    fixpack > MAX_SUB ||
-    patch < 0 ||
-    patch > MAX_SUB ||
+    !Number.isInteger(security) ||
+    general < 0 ||
+    general > MAX_RELEASE ||
     hotfix < 0 ||
-    hotfix > MAX_SUB
+    hotfix > MAX_SUB ||
+    security < 0 ||
+    security > MAX_SUB
   ) {
     throw new Error(
-      `Version segments out of bounds: [${segments.join(', ')}]. Expected RELEASE(0-${MAX_RELEASE}), others(0-${MAX_SUB}).`,
+      `Version segments out of bounds: [${segments.join(', ')}]. Expected GENERAL(0-${MAX_RELEASE}), others(0-${MAX_SUB}).`,
     )
   }
-  return rel * 1_000_000_000 + fixpack * 1_000_000 + patch * 1_000 + hotfix
+  return general * 1_000_000 + hotfix * 1_000 + security
 }
 
 export function unpackVersionCode(versionCode: number): VersionTuple {
-  if (!Number.isInteger(versionCode) || versionCode < 0 || versionCode > 9_999_999_999_999) {
+  if (!Number.isInteger(versionCode) || versionCode < 0 || versionCode > 9_999_999_999) {
     throw new Error(`Invalid packed versionCode: ${versionCode}`)
   }
-  const hotfix = versionCode % 1_000
-  const patch = Math.floor(versionCode / 1_000) % 1_000
-  const fixpack = Math.floor(versionCode / 1_000_000) % 1_000
-  const rel = Math.floor(versionCode / 1_000_000_000)
-  return [rel, fixpack, patch, hotfix]
+  const security = versionCode % 1_000
+  const hotfix = Math.floor(versionCode / 1_000) % 1_000
+  const general = Math.floor(versionCode / 1_000_000)
+  return [general, hotfix, security]
 }
 
 export function formatVersion(segments: VersionTuple): string {
   packVersionCode(segments)
-  return `${segments[0]}.${segments[1]}.${segments[2]}.${segments[3]}`
+  return `${segments[0]}.${segments[1]}.${segments[2]}`
 }
 
 /**
  * Classifies a pure-numeric version strictly by its rightmost non-zero slot.
  */
 export function inferReleaseType(segments: VersionTuple): ReleaseType {
-  const [, fixpack, patch, hotfix] = segments
+  const [, hotfix, security] = segments
+  if (security > 0) return 'SECURITY'
   if (hotfix > 0) return 'HOTFIX'
-  if (patch > 0) return 'PATCH'
-  if (fixpack > 0) return 'FIXPACK'
   return 'GENERAL'
 }
 
 /**
- * Parses and strictly validates a pure-numeric 4-segment version string.
+ * Parses and strictly validates a pure-numeric 3-segment version string.
  * Rejects any wording, suffixes, spaces, leading zeros (e.g. "01"), or invalid bounds.
  */
 export function parseVersion(raw: string): ParsedVersion {
@@ -108,14 +105,13 @@ export function parseVersion(raw: string): ParsedVersion {
   const match = STRICT_NUMERIC_REGEX.exec(raw)
   if (!match) {
     throw new Error(
-      `Invalid pure-numeric version "${raw}". Must be 4 dot-separated non-negative integers with no words or leading zeros (e.g. 2.1.3.0).`,
+      `Invalid pure-numeric version "${raw}". Must be 3 dot-separated non-negative integers with no words or leading zeros (e.g. 2.1.3).`,
     )
   }
   const segments: VersionTuple = [
     Number(match[1]),
     Number(match[2]),
     Number(match[3]),
-    Number(match[4]),
   ]
   const versionCode = packVersionCode(segments)
   return {
@@ -173,52 +169,44 @@ export function mintNextVersion(
   if (!baseVersion) {
     if (releaseType !== 'GENERAL') {
       throw new Error(
-        `Cannot mint ${releaseType} without a baseVersion. Start with a GENERAL release (1.0.0.0) first.`,
+        `Cannot mint ${releaseType} without a baseVersion. Start with a GENERAL release (1.0.0) first.`,
       )
     }
-    let rel = 1
-    while (existingCodes.has(packVersionCode([rel, 0, 0, 0]))) {
-      rel += 1
+    let gen = 1
+    while (existingCodes.has(packVersionCode([gen, 0, 0]))) {
+      gen += 1
     }
-    return parseVersion(formatVersion([rel, 0, 0, 0]))
+    return parseVersion(formatVersion([gen, 0, 0]))
   }
 
   const base = parseVersion(baseVersion)
-  const [rel, fixpack, patch, hotfix] = base.segments
+  const [gen, hotfix, security] = base.segments
 
   let candidate: VersionTuple
 
   switch (releaseType) {
     case 'GENERAL': {
-      let nextRel = rel + 1
-      while (existingCodes.has(packVersionCode([nextRel, 0, 0, 0]))) {
-        nextRel += 1
+      let nextGen = gen + 1
+      while (existingCodes.has(packVersionCode([nextGen, 0, 0]))) {
+        nextGen += 1
       }
-      candidate = [nextRel, 0, 0, 0]
-      break
-    }
-    case 'FIXPACK': {
-      let nextFixpack = fixpack + 1
-      while (existingCodes.has(packVersionCode([rel, nextFixpack, 0, 0]))) {
-        nextFixpack += 1
-      }
-      candidate = [rel, nextFixpack, 0, 0]
-      break
-    }
-    case 'PATCH': {
-      let nextPatch = patch + 1
-      while (existingCodes.has(packVersionCode([rel, fixpack, nextPatch, 0]))) {
-        nextPatch += 1
-      }
-      candidate = [rel, fixpack, nextPatch, 0]
+      candidate = [nextGen, 0, 0]
       break
     }
     case 'HOTFIX': {
       let nextHotfix = hotfix + 1
-      while (existingCodes.has(packVersionCode([rel, fixpack, patch, nextHotfix]))) {
+      while (existingCodes.has(packVersionCode([gen, nextHotfix, 0]))) {
         nextHotfix += 1
       }
-      candidate = [rel, fixpack, patch, nextHotfix]
+      candidate = [gen, nextHotfix, 0]
+      break
+    }
+    case 'SECURITY': {
+      let nextSecurity = security + 1
+      while (existingCodes.has(packVersionCode([gen, hotfix, nextSecurity]))) {
+        nextSecurity += 1
+      }
+      candidate = [gen, hotfix, nextSecurity]
       break
     }
     default: {
@@ -232,7 +220,7 @@ export function mintNextVersion(
 
 /**
  * Formats a snapshot display string without any wording (pure numeric):
- * e.g. version "2.1.0.0" + build 3 => "2.1.0.0.3"
+ * e.g. version "2.1.0" + build 3 => "2.1.0.3"
  */
 export function formatNumericBuildTag(version: string, buildNumber: number): string {
   const parsed = parseVersion(version)

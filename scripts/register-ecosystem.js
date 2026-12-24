@@ -42,7 +42,7 @@ async function main() {
       kind: 'API',
       description: 'Cryptographic capability & authorization engine',
       aboutUrls: { DEV: process.env.ODE_ABOUT_URL || 'http://localhost:3003/about' },
-      requiredApprovals: { GENERAL: 2, FIXPACK: 2, PATCH: 1, HOTFIX: 1 },
+      requiredApprovals: { GENERAL: 2, HOTFIX: 2, SECURITY: 1 },
     },
     {
       slug: 'dwellentix-api',
@@ -50,7 +50,7 @@ async function main() {
       kind: 'API',
       description: 'Dwellentix rent management backend API',
       aboutUrls: { DEV: process.env.DWELLENTIX_API_ABOUT_URL || 'http://localhost:3001/about' },
-      requiredApprovals: { GENERAL: 2, FIXPACK: 2, PATCH: 1, HOTFIX: 1 },
+      requiredApprovals: { GENERAL: 2, HOTFIX: 2, SECURITY: 1 },
     },
     {
       slug: 'dwellentix-ui',
@@ -58,7 +58,7 @@ async function main() {
       kind: 'UI',
       description: 'Dwellentix web & mobile React frontend',
       aboutUrls: {},
-      requiredApprovals: { GENERAL: 2, FIXPACK: 1, PATCH: 1, HOTFIX: 1 },
+      requiredApprovals: { GENERAL: 2, HOTFIX: 1, SECURITY: 1 },
     },
   ]
 
@@ -84,20 +84,20 @@ async function main() {
   const desiredRules = [
     {
       sourceAppSlug: 'dwellentix-ui',
-      sourceMinVersion: '4.0.0.0',
-      sourceMaxVersion: '4.999.999.999',
+      sourceMinVersion: '4.0.0',
+      sourceMaxVersion: '4.999.999',
       targetAppSlug: 'dwellentix-api',
-      targetMinVersion: '4.0.0.0',
-      targetMaxVersion: '4.999.999.999',
+      targetMinVersion: '4.0.0',
+      targetMaxVersion: '4.999.999',
       description: 'Dwellentix UI 4.x requires Dwellentix API 4.x',
     },
     {
       sourceAppSlug: 'dwellentix-api',
-      sourceMinVersion: '4.0.0.0',
-      sourceMaxVersion: '4.999.999.999',
+      sourceMinVersion: '4.0.0',
+      sourceMaxVersion: '4.999.999',
       targetAppSlug: 'ode',
-      targetMinVersion: '5.0.0.0',
-      targetMaxVersion: '5.999.999.999',
+      targetMinVersion: '5.0.0',
+      targetMaxVersion: '5.999.999',
       description: 'Dwellentix API 4.x requires ODE 5.x',
     },
   ]

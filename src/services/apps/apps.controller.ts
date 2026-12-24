@@ -40,7 +40,7 @@ export class AppsController {
       const current = String(req.query.current ?? '')
       const stage = (String(req.query.stage ?? 'PROD').toUpperCase() as Stage) || 'PROD'
       if (!current) {
-        throw new VeriMintError('Query parameter "current" is required (e.g. ?current=1.0.0.0).', 400)
+        throw new VeriMintError('Query parameter "current" is required (e.g. ?current=1.0.0).', 400)
       }
       res.status(200).json(await this.service.checkUpdate(param(req.params.slug), current, stage))
     } catch (err) {

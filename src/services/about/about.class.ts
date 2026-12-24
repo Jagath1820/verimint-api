@@ -10,7 +10,7 @@ export class AboutService {
     return {
       service: 'verimint-api',
       name: 'VeriMint',
-      version: '1.0.0.0',
+      version: '1.0.0',
       versionCode: 1_000_000_000,
       stage: config.get('stage') === 'production' ? 'PROD' : 'DEV',
       issuerDid: pub.issuerDid,

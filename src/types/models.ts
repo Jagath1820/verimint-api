@@ -1,4 +1,4 @@
-export type ReleaseType = 'GENERAL' | 'FIXPACK' | 'PATCH' | 'HOTFIX'
+export type ReleaseType = 'GENERAL' | 'HOTFIX' | 'SECURITY'
 
 export type Stage = 'DEV' | 'TEST' | 'STAGING' | 'PROD'
 
@@ -32,7 +32,7 @@ export interface FreezeWindow {
   /** 0..23 UTC hour */
   startHourUtc: number
   endHourUtc: number
-  /** Release types blocked during this window (typically GENERAL & FIXPACK) */
+  /** Release types blocked during this window (typically GENERAL & HOTFIX) */
   blockedTypes: ReleaseType[]
   allowEmergencyHotfix: boolean
   enabled: boolean
@@ -109,9 +109,9 @@ export interface Release {
   id: string // rel_...
   appId: string
   appSlug: string
-  version: string // Pure numeric: RELEASE.FIXPACK.PATCH.HOTFIX
+  version: string // Pure numeric: GENERAL.HOTFIX.SECURITY
   versionCode: number // Packed deterministic integer
-  segments: [number, number, number, number]
+  segments: [number, number, number]
   releaseType: ReleaseType
   status: ReleaseStatus
   currentStage: Stage

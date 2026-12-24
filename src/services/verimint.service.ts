@@ -73,12 +73,20 @@ export class VeriMintService {
     }
 
     const existingMeta = await this.repo.getSystemMetadata();
-    if (!existingMeta || !existingMeta.apiRecipes || !existingMeta.testerEndpoints) {
+    const expectedIds = INITIAL_SYSTEM_METADATA.releaseTypes.map((rt) => rt.id).join(',');
+    const existingIds = (existingMeta?.releaseTypes ?? []).map((rt) => rt.id).join(',');
+    if (
+      !existingMeta ||
+      !existingMeta.apiRecipes ||
+      !existingMeta.testerEndpoints ||
+      existingIds !== expectedIds
+    ) {
       await this.repo.saveSystemMetadata({
         ...INITIAL_SYSTEM_METADATA,
         ...(existingMeta ?? {}),
+        releaseTypes: INITIAL_SYSTEM_METADATA.releaseTypes,
         testerEndpoints: existingMeta?.testerEndpoints ?? INITIAL_SYSTEM_METADATA.testerEndpoints,
-        apiRecipes: existingMeta?.apiRecipes ?? INITIAL_SYSTEM_METADATA.apiRecipes,
+        apiRecipes: INITIAL_SYSTEM_METADATA.apiRecipes,
       });
     }
   }
@@ -203,12 +211,11 @@ export class VeriMintService {
       aboutUrls: input.aboutUrls ?? {},
       ...(healthUrl ? { healthUrl } : {}),
       minSafeVersionCode: 0,
-      minSafeVersion: '0.0.0.0',
+      minSafeVersion: '0.0.0',
       requiredApprovals: {
         GENERAL: input.requiredApprovals?.GENERAL ?? 1,
-        FIXPACK: input.requiredApprovals?.FIXPACK ?? 1,
-        PATCH: input.requiredApprovals?.PATCH ?? 1,
         HOTFIX: input.requiredApprovals?.HOTFIX ?? 1,
+        SECURITY: input.requiredApprovals?.SECURITY ?? 1,
       },
       freezeWindows: [],
       createdAt: now,
@@ -386,7 +393,7 @@ export class VeriMintService {
           : hour >= fw.startHourUtc || hour < fw.endHourUtc;
       if (!inHours) continue;
 
-      if (releaseType === 'HOTFIX' && fw.allowEmergencyHotfix) {
+      if (releaseType === 'SECURITY' && fw.allowEmergencyHotfix) {
         continue;
       }
       if (fw.blockedTypes.includes(releaseType)) {
@@ -418,14 +425,14 @@ export class VeriMintService {
 
   /**
    * Prevents older unreleased versions from advancing once a newer version exists for the app.
-   * Emergency HOTFIX branches remain allowed for live PROD patching unless superseded by a newer hotfix.
+   * Emergency SECURITY branches remain allowed for live PROD patching unless superseded by a newer security patch.
    */
   private async assertNotSuperseded(release: Release): Promise<void> {
     const allReleases = await this.repo.listReleases(release.appId);
     const newer = allReleases.find((r) => {
       if (r.id === release.id || r.status === 'YANKED') return false;
-      if (release.releaseType === 'HOTFIX') {
-        return r.releaseType === 'HOTFIX' && r.versionCode > release.versionCode;
+      if (release.releaseType === 'SECURITY') {
+        return r.releaseType === 'SECURITY' && r.versionCode > release.versionCode;
       }
       return r.versionCode > release.versionCode;
     });
@@ -465,9 +472,9 @@ export class VeriMintService {
       }
     }
 
-    if (input.releaseType === 'HOTFIX' && !input.incidentId?.trim()) {
+    if (input.releaseType === 'SECURITY' && !input.incidentId?.trim()) {
       throw new VeriMintError(
-        'HOTFIX releases require an incidentId (e.g. INC-4021) for emergency audit compliance.',
+        'SECURITY releases require an incidentId (e.g. INC-4021) for emergency audit compliance.',
         400,
         'INCIDENT_ID_REQUIRED',
       );
@@ -499,11 +506,11 @@ export class VeriMintService {
 
     const minted = mintNextVersion(resolvedBaseVersion, input.releaseType, existingVersions);
 
-    // Hotfix Carry-Forward Guard: check if any published PROD hotfixes exist on older branches
+    // Security Carry-Forward Guard: check if any published PROD security patches exist on older branches
     // that are not ancestors of this new release
     const publishedHotfixes = existingReleases.filter(
       (r) =>
-        r.releaseType === 'HOTFIX' &&
+        r.releaseType === 'SECURITY' &&
         r.status === 'PUBLISHED' &&
         r.versionCode < minted.versionCode &&
         r.id !== parentRelease?.id &&
@@ -558,7 +565,7 @@ export class VeriMintService {
     await this.repo.saveRelease(release);
 
     // Supersede active builds on older unreleased versions so back-version builds cannot proceed
-    if (input.releaseType !== 'HOTFIX') {
+    if (input.releaseType !== 'SECURITY') {
       for (const older of existingReleases) {
         if (
           older.versionCode < release.versionCode &&
@@ -611,7 +618,7 @@ export class VeriMintService {
     const release = await this.getReleaseByIdOrThrow(releaseId);
     if (release.status === 'PUBLISHED' || release.status === 'YANKED') {
       throw new VeriMintError(
-        `Release ${release.version} is immutable (${release.status}). Mint a new PATCH or HOTFIX instead.`,
+        `Release ${release.version} is immutable (${release.status}). Mint a new HOTFIX or SECURITY release instead.`,
         409,
         'RELEASE_IMMUTABLE',
       );
@@ -820,7 +827,7 @@ export class VeriMintService {
       const activeFreeze = this.checkActiveFreezeWindow(app, release.releaseType, nowDate);
       if (activeFreeze && !input.breakGlassReason) {
         throw new VeriMintError(
-          `Freeze Window "${activeFreeze.name}" blocks ${release.releaseType} releases to PROD right now. Use an emergency HOTFIX or provide a breakGlassReason.`,
+          `Freeze Window "${activeFreeze.name}" blocks ${release.releaseType} releases to PROD right now. Use an emergency SECURITY release or provide a breakGlassReason.`,
           423,
           'FREEZE_WINDOW_ACTIVE',
           { freezeWindow: activeFreeze },
@@ -906,9 +913,9 @@ export class VeriMintService {
         await this.repo.saveApp(app);
       }
 
-      // If this newly published release is a HOTFIX, automatically flag any newer
+      // If this newly published release is a SECURITY patch, automatically flag any newer
       // unreleased branches on this app with missingHotfixIds!
-      if (release.releaseType === 'HOTFIX') {
+      if (release.releaseType === 'SECURITY') {
         const allAppReleases = await this.repo.listReleases(app.id);
         for (const candidate of allAppReleases) {
           if (
@@ -998,7 +1005,7 @@ export class VeriMintService {
         registered: false,
         environment,
         appSlug: cleanSlug,
-        minSafeVersion: '0.0.0.0',
+        minSafeVersion: '0.0.0',
         minSafeVersionCode: 0,
         draft: null,
         published: null,
